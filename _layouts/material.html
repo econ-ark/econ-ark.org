@@ -360,13 +360,19 @@ layout: default
                 and item != 'ext'
                 and item != 'redirect_from'
                 and item != 'redirect_to'
+                and item != 'date'
                 %}
-                {% if page[item] != '' %}
+                {% comment %}
+                  `date` is left out: no material sets it, so Jekyll fills in the build time.
+                  Empty values (empty text, empty lists, lists of nothing) get no row.
+                {% endcomment %}
+                {% assign metadata_item = page[item] %}
+                {% capture metadata_value %}{% include metadata-value.html value=metadata_item %}{% endcapture %}
+                {% assign metadata_value = metadata_value | strip %}
+                {% if metadata_value != '' %}
                 <tr>
-                    <th class="key">{{ item }}</td>
-                    <td class="value">{% for i in page[item] %} {{ i }}<br>{% endfor %}
-                        {% if page[item] == true %}true{% endif %}
-                    </td>
+                    <th class="key">{{ item }}</th>
+                    <td class="value">{{ metadata_value }}</td>
                 </tr>
                 {% endif %}
                 {% endif %}
