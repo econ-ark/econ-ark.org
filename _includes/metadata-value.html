@@ -1,0 +1,64 @@
+{%- comment -%}
+  Renders one value from a material's front matter for the metadata table in
+  _layouts/material.html.
+
+    value   the value to render
+    inline  absent in a table cell; "yes" for a value inside another value
+
+  Text, numbers, dates and booleans are shown as they are, and web addresses
+  become links. In a table cell, each item of a list and each field of a
+  mapping gets a line of its own. Inside another value, list items are joined
+  by commas and a mapping's fields by semicolons. A mapping that names a person
+  (given-names, family-names) or a thing (name) shows the name first, with its
+  other fields in parentheses.
+
+  The type comes from jsonify's first character: { mapping, [ list, else a
+  scalar.
+
+  This include calls itself. Liquid's assign writes to the outermost scope, so
+  a nested call overwrites its caller's mv_ variables: each is read only before
+  the next nested call. Loop variables and include.* are scoped and safe.
+  Jekyll's include tag takes only names like a.b as unquoted parameters, so a
+  value reached by a[b] is assigned to mv_value just before the call.
+{%- endcomment -%}
+{%- assign mv_json = include.value | jsonify -%}
+{%- assign mv_type = mv_json | slice: 0 -%}
+{%- if mv_type == '{' -%}
+  {%- if include.value.name or include.value['given-names'] or include.value['family-names'] -%}
+    {%- assign mv_rest = '' | split: '' -%}
+    {%- for mv_pair in include.value -%}
+      {%- unless mv_pair[0] == 'name' or mv_pair[0] == 'given-names' or mv_pair[0] == 'family-names' -%}
+        {%- assign mv_rest = mv_rest | push: mv_pair[0] -%}
+      {%- endunless -%}
+    {%- endfor -%}
+    {%- if include.value.name -%}
+      {{- include.value.name -}}
+    {%- else -%}
+      {{- include.value['given-names'] | append: ' ' | append: include.value['family-names'] | strip -}}
+    {%- endif -%}
+    {%- for mv_key in mv_rest -%}
+      {%- if forloop.first %} ({% endif -%}
+      <span class="metadata-subkey">{{ mv_key }}:</span> {% assign mv_value = include.value[mv_key] %}{% include metadata-value.html value=mv_value inline="yes" %}
+      {%- if forloop.last -%}){%- else -%}; {% endif -%}
+    {%- endfor -%}
+  {%- else -%}
+    {%- for mv_pair in include.value -%}
+      <span class="metadata-subkey">{{ mv_pair.first }}:</span> {% include metadata-value.html value=mv_pair.last inline="yes" %}
+      {%- unless forloop.last -%}{%- if include.inline -%}; {% else -%}<br>{%- endif -%}{%- endunless -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- elsif mv_type == '[' -%}
+  {%- for mv_item in include.value -%}
+    {%- include metadata-value.html value=mv_item inline="yes" -%}
+    {%- unless forloop.last -%}{%- if include.inline -%}, {% else -%}<br>{%- endif -%}{%- endunless -%}
+  {%- endfor -%}
+{%- else -%}
+  {%- assign mv_text = include.value | append: '' -%}
+  {%- assign mv_head7 = mv_text | slice: 0, 7 -%}
+  {%- assign mv_head8 = mv_text | slice: 0, 8 -%}
+  {%- if mv_head8 == 'https://' or mv_head7 == 'http://' -%}
+    <a href="{{ mv_text | escape }}">{{ mv_text }}</a>
+  {%- else -%}
+    {{- mv_text -}}
+  {%- endif -%}
+{%- endif -%}
